@@ -139,6 +139,9 @@ const locationService = {
         return null;
       }
 
+
+      
+
       return {
         label: data[0].display_name,
         name: data[0].display_name,
