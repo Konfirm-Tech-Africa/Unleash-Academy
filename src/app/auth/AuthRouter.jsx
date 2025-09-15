@@ -1,30 +1,36 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation'; // For Next.js App Router navigation
-import { FaPhone } from 'react-icons/fa';
-// Import your authentication screens
-import { SplashScreen } from '../../screens/auth/SplashScreen'; // Assuming path
-import { OnboardingScreen } from '../../screens/auth/OnboardingScreen';
-import { SignInScreen } from '../../screens/auth/SignInScreen';
-import { SignUpScreen } from '../../screens/auth/SignUpScreen';
-import { PhoneVerificationScreen } from '../../screens/auth/PhoneVerificationScreen';
-import  SetPasswordScreen from '../../screens/auth/SetPasswordScreen';
-// You might also have a ForgotPasswordScreen
-// import { ForgotPasswordScreen } from '../../screens/auth/ForgotPasswordScreen';
 
-export default function AuthRouter({navigateTo}) {
+import React, { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+
+// Import your authentication screens
+import SplashScreen from './screens/auth/SplashScreen';
+import OnboardingScreen from './screens/auth/OnboardingScreen';
+import SignInScreen from './screens/auth/SignInScreen';
+import SignUpScreen from './screens/auth/SignUpScreen';
+import PhoneVerificationScreen from './screens/auth/PhoneVerificationScreen';
+import SetPasswordScreen from './screens/auth/SetPasswordScreen';
+
+export default function AuthRouter() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialRoute = searchParams.get('screen') || 'SignIn'; // Default to SignIn, or use 'screen' query param
+
+  // Initialize the route from the URL search params.
+  // Use a default value if the 'screen' param is not present.
+  const initialRoute = searchParams.get('screen') || 'SignIn';
 
   const [currentAuthRoute, setCurrentAuthRoute] = useState(initialRoute);
   const [routeParams, setRouteParams] = useState({});
 
   useEffect(() => {
-    // Update URL query param when route changes
+    // This effect synchronizes our internal component state with the URL.
+    // It's a great pattern for keeping state and URL in sync.
     const newSearchParams = new URLSearchParams(searchParams.toString());
     newSearchParams.set('screen', currentAuthRoute);
-    router.replace(`?${newSearchParams.toString()}`, { shallow: true }); // Use replace to avoid polluting history for each screen change
+
+    // Use router.replace() to change the URL without adding a new entry to the browser's history.
+    // This prevents the user from having to press "back" multiple times to get out of the auth flow.
+    router.replace(`?${newSearchParams.toString()}`, { shallow: true });
   }, [currentAuthRoute, router, searchParams]);
 
 
@@ -33,14 +39,15 @@ export default function AuthRouter({navigateTo}) {
     setRouteParams(params);
   };
 
-  // Define which screens belong to the authentication flow
+  // Define which screens belong to the authentication flow.
+  // This object-based approach is clean, readable, and easily extensible.
   const authScreenComponents = {
     SignIn: SignInScreen,
     SignUp: SignUpScreen,
     PhoneVerification: PhoneVerificationScreen,
     SetPassword: SetPasswordScreen,
-    SplashScreen: SplashScreen, // If you want a splash screen specifically within the auth flow
-    OnboardingScreen: OnboardingScreen, // If you want onboarding specifically within the auth flow
+    SplashScreen: SplashScreen,
+    OnboardingScreen: OnboardingScreen,
     ForgotPassword: () => (
       <div className="flex flex-col items-center justify-center h-full min-h-screen bg-gray-100 p-4">
         <p className="text-lg text-gray-700 mb-4">Forgot Password Screen (Coming Soon!)</p>
@@ -51,6 +58,7 @@ export default function AuthRouter({navigateTo}) {
 
   const ComponentToRender = authScreenComponents[currentAuthRoute];
 
+  // A graceful way to handle unknown or invalid routes.
   if (!ComponentToRender) {
     return (
       <div className="flex items-center justify-center h-screen bg-red-100 text-red-700">
@@ -60,13 +68,13 @@ export default function AuthRouter({navigateTo}) {
     );
   }
 
-  // Render the current authentication screen
+  // Render the current authentication screen, passing the navigation function as a prop.
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50"> {/* Or a suitable background */}
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
       <ComponentToRender
-        navigateTo={navigateToAuthScreen} // Pass the navigation function specific to auth screens
+        navigateTo={navigateToAuthScreen}
         routeParams={routeParams}
-        // You might pass other props like an onAuthSuccess callback here
+        // You can add other global props here, like an onAuthSuccess callback
       />
     </div>
   );
