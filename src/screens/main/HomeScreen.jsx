@@ -1,14 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { FaBars, FaLocationArrow, FaMapMarkerAlt } from "react-icons/fa";
+import { FaBars, FaMapMarkerAlt, FaLocationArrow } from "react-icons/fa";
 import { toast } from "react-hot-toast";
 import dynamic from "next/dynamic";
 import { SideMenu } from "../../components/common/SideMenu";
 import { Button } from "../../components/common/Button";
 import { ChooseLocationScreen } from "./ChooseLocationScreen";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
-import { connectSocket, getSocket, disconnectSocket } from "@/utils/socket";
 
 const MapDisplay = dynamic(
   () => import("../../components/map/MapDisplay").then((mod) => mod.MapDisplay),
@@ -24,16 +23,37 @@ const MapDisplay = dynamic(
 
 // truncate helper
 const getMinimalAddress = (address) =>
-  !address ? "" : address.length > 28 ? address.slice(0, 28) + "…" : address;
+  !address ? "" : address.length > 28 ? address.slice(0, 10) + "…" : address;
 
 export function HomeScreen({ navigateTo, routeParams, profile }) {
   const [rideRequest, setRideRequest] = useState(routeParams?.rideRequest || null);
   const [showMenu, setShowMenu] = useState(false);
   const [showChooseLocation, setShowChooseLocation] = useState(false);
-  const [socketReady, setSocketReady] = useState(false);
   const [user, setUser] = useState(null);
-  const [rideSearching, setRideSearching] = useState(false);
-  const [driver, setDriver] = useState(null);
+  const [userLocation, setUserLocation] = useState(null);
+
+  // ✅ Geolocation effect
+  useEffect(() => {
+    if (!("geolocation" in navigator)) {
+      console.error("Geolocation not supported.");
+      return;
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+          setUserLocation({ lat: latitude, lng: longitude });
+        }
+      },
+      (err) => {
+        console.error("Geolocation error:", err);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
 
   // load user
   useEffect(() => {
@@ -54,94 +74,16 @@ export function HomeScreen({ navigateTo, routeParams, profile }) {
     }
   }, [routeParams]);
 
-  // socket connection
-  useEffect(() => {
-    if (!user?.accessToken) return;
-    const s = connectSocket(user.accessToken);
-
-    s.on("connect", () => {
-      setSocketReady(true);
-      console.log("✅ Passenger connected:", s.id);
-    });
-
-    s.on("disconnect", (reason) => {
-      setSocketReady(false);
-      console.log("❌ Disconnected:", reason);
-    });
-
-    s.on("rideAccepted", (data) => {
-      setRideSearching(false);
-      toast.success("🎉 Ride accepted!");
-      navigateTo("RideStatus", { rideDetails: data });
-    });
-
-    s.on("noDriversFound", () => {
-      setRideSearching(false);
-      toast.error("😔 No drivers found nearby.");
-    });
-
-    s.on("driverLocation", (data) => {
-    if (data?.lat && data?.lng) {
-      setDriver({ lat: data.lat, lng: data.lng });
-    }
-  });
-
-    s.on("requestError", (data) => {
-      setRideSearching(false);
-      toast.error("⚠️ " + (data.message || "Request error."));
-    });
-
-    s.on("connect_error", (err) => {
-      setSocketReady(false);
-      toast.error("Socket failed: " + err.message);
-    });
-
-    return () => {
-      setSocketReady(false);
-      disconnectSocket();
-    };
-  }, [user, navigateTo]);
-
-  // send ride request
+  // Handle "Request Quiqerr" button click
   const handleRequestRide = () => {
-  if (!rideRequest) {
-    toast.error("Please set pickup and dropoff first.");
-    return;
-  }
-  if (rideSearching) {
-    toast("⏳ Already searching...");
-    return;
-  }
-
-  const socket = getSocket();
-  if (!socket?.connected) {
-    toast.error("Connection failed. Try again.");
-    return;
-  }
-
-  // Normalize GeoJSON to { lat, lng, address }
-  const normalizePayload = (loc) => {
-    if (!loc) return null;
-    if (loc.location?.type === "Point" && Array.isArray(loc.location.coordinates)) {
-      const [lng, lat] = loc.location.coordinates;
-      return { lat, lng, address: loc.address };
+    if (!rideRequest || !rideRequest.pickup || !rideRequest.dropoff) {
+      toast.error("Please set pickup and dropoff first.");
+      return;
     }
-    if (loc.lat && loc.lng) return { lat: loc.lat, lng: loc.lng, address: loc.address };
-    return null;
+
+    // Navigate to the fare estimation screen with the ride request data
+    navigateTo("FareEstimation", { rideRequest: rideRequest });
   };
-
-  const payload = {
-    ...rideRequest,
-    pickup: normalizePayload(rideRequest.pickup),
-    dropoff: normalizePayload(rideRequest.dropoff),
-  };
-
-  console.log("📤 Sending normalized newRideRequest:", payload);
-
-  socket.emit("newRideRequest", payload);
-  setRideSearching(true);
-  toast.success("🔍 Searching for a driver...");
-};
 
   const toggleMenu = () => setShowMenu(!showMenu);
   const handleMenuItemClick = (route) => {
@@ -152,7 +94,6 @@ export function HomeScreen({ navigateTo, routeParams, profile }) {
   const handleLogout = () => {
     toast.info("Logging out...");
     localStorage.clear();
-    disconnectSocket();
     navigateTo("SignIn");
   };
 
@@ -160,33 +101,32 @@ export function HomeScreen({ navigateTo, routeParams, profile }) {
   const pickupAddress = rideRequest?.pickup?.address || null;
   const dropoffAddress = rideRequest?.dropoff?.address || null;
 
+  const normalizeLocation = (loc) => {
+    if (!loc) return null;
 
-const normalizeLocation = (loc) => {
-  if (!loc) return null;
+    // If coordinates exist in GeoJSON format
+    if (loc.location?.type === "Point" && Array.isArray(loc.location.coordinates)) {
+      const [lng, lat] = loc.location.coordinates;
+      return { lat, lng, address: loc.address };
+    }
 
-  // If coordinates exist in GeoJSON format
-  if (loc.location?.type === "Point" && Array.isArray(loc.location.coordinates)) {
-    const [lng, lat] = loc.location.coordinates;
-    return { lat, lng, address: loc.address };
-  }
+    // Fallback
+    if (loc.lat && loc.lng) {
+      return { lat: loc.lat, lng: loc.lng, address: loc.address };
+    }
 
-  // Fallback
-  if (loc.lat && loc.lng) {
-    return { lat: loc.lat, lng: loc.lng, address: loc.address };
-  }
-
-  return null;
-};
+    return null;
+  };
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">
       <div className="absolute inset-0 z-0">
         <MapDisplay
-  pickup={normalizeLocation(rideRequest?.pickup)}
-  dropoffs={rideRequest?.dropoff ? [normalizeLocation(rideRequest.dropoff)] : []}
-  driver={driver}
-  showRoute={!!(rideRequest?.pickup && rideRequest?.dropoff)}
-/>
+          pickup={normalizeLocation(rideRequest?.pickup)}
+          dropoffs={rideRequest?.dropoff ? [normalizeLocation(rideRequest.dropoff)] : []}
+          userLocation={userLocation}
+          showRoute={!!(rideRequest?.pickup && rideRequest?.dropoff)}
+        />
       </div>
 
       {/* Top bar */}
@@ -197,17 +137,12 @@ const normalizeLocation = (loc) => {
         >
           <FaBars />
         </button>
-        <div className="flex items-center gap-3">
-          <FaLocationArrow
-            className={`text-sm ${socketReady ? "text-green-500" : "text-red-500"}`}
-          />
-          <button
-            onClick={() => navigateTo("Profile")}
-            className="bg-white p-1 rounded-full shadow-lg"
-          >
-            <img src={avatarSrc} alt="User" className="w-10 h-10 rounded-full" />
-          </button>
-        </div>
+        <button
+          onClick={() => navigateTo("Profile")}
+          className="bg-white p-1 rounded-full shadow-lg"
+        >
+          <img src={avatarSrc} alt="User" className="w-10 h-10 rounded-full" />
+        </button>
       </div>
 
       <SideMenu
@@ -231,7 +166,7 @@ const normalizeLocation = (loc) => {
         />
       ) : (
         <div className="absolute bottom-4 left-0 right-0 flex flex-col items-center px-4 z-10">
-          <div className="flex flex-row w-full bg-white shadow-lg rounded-xl p-4 text-left">
+          <div className="w-full bg-white shadow-lg rounded-xl p-4">
             <button
               onClick={() => setShowChooseLocation(true)}
               className="w-full text-left"
@@ -249,16 +184,17 @@ const normalizeLocation = (loc) => {
                 </span>
               </div>
             </button>
-
-            <Button
-              variant="primary"
-              size="lg"
-              className="rounded-full shadow-xl text-sm font-bold"
-              onClick={handleRequestRide}
-              disabled={!rideRequest || !socketReady || rideSearching}
-            >
-              {rideSearching ? "Searching..." : "Request Quiqerr"}
-            </Button>
+            <div className="mt-4">
+              <Button
+                variant="primary"
+                size="lg"
+                className="w-full rounded-full shadow-xl text-sm font-bold"
+                onClick={handleRequestRide}
+                disabled={!rideRequest?.pickup || !rideRequest?.dropoff}
+              >
+                Request Quiqerr
+              </Button>
+            </div>
           </div>
         </div>
       )}

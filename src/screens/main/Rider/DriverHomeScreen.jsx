@@ -31,7 +31,6 @@ const MapDisplay = dynamic(
 export function DriverHomeScreen({
   navigateTo,
   profile,
-  vehicleType,
   driverLocation: initialLocation,
 }) {
   const [showMenu, setShowMenu] = useState(false);
@@ -218,18 +217,19 @@ export function DriverHomeScreen({
         Number.isFinite(driverLocation.lat) &&
         Number.isFinite(driverLocation.lng) ? (
           <MapDisplay
-            driverLocation={driverLocation}
-            pickupLocation={
+            // Corrected props to match the MapDisplay component signature
+            driver={driverLocation}
+            pickup={
               activeRide
                 ? { lat: activeRide.pickupLat, lng: activeRide.pickupLng, address: activeRide.pickupAddress }
                 : null
             }
-            dropoffLocation={
+            dropoffs={
               activeRide
-                ? { lat: activeRide.dropoffLat, lng: activeRide.dropoffLng, address: activeRide.dropoffAddress }
-                : null
+                ? [{ lat: activeRide.dropoffLat, lng: activeRide.dropoffLng, address: activeRide.dropoffAddress }]
+                : []
             }
-            vehicleType={vehicleType}
+            vehicleType={profile?.vehicleType}
             showRoute={!!activeRide}
           />
         ) : (

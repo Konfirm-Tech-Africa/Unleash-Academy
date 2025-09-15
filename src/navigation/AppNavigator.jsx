@@ -28,6 +28,7 @@ import { InviteFriendsScreen } from '../screens/main/InviteFriendsScreen';
 import { VerificationsScreen } from '@/screens/main/VerificationsScreen';
 import {ProfileEditScreen} from "@/screens/main/ProfileEditScreen"
 import { DriverHomeScreen } from '@/screens/main/Rider/DriverHomeScreen';
+import AddFundsScreen from '@/screens/main/AddFundsScreen';
 
 export default function AppNavigator({ currentRoute, navigateTo, isMapsLoaded, googleMapsApi, mapLoadError, routeParams }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -48,7 +49,7 @@ export default function AppNavigator({ currentRoute, navigateTo, isMapsLoaded, g
       const mainAppTabbedRoutes = [
         'MainApp', 'ChooseLocation', 'FareEstimation', 'BookingConfirmation', 'RideDetails', 'MyRides',
         'RateDriver', 'Profile', 'Wallet', 'Settings', 'NotificationsScreen', 'PaymentMethodScreen',
-        'TipsScreen', 'InviteFriendsScreen', "VerificationsScreen", "ProfileEditScreen", "DriverHomeScreen"
+        'TipsScreen', 'InviteFriendsScreen', "VerificationsScreen", "ProfileEditScreen", "DriverHomeScreen", "AddFundsScreen"
       ];
       if (mainAppTabbedRoutes.includes(currentRoute)) {
         console.log(`AppNavigator: Not authenticated, redirecting from app route (${currentRoute}) to SignIn.`);
@@ -99,7 +100,8 @@ export default function AppNavigator({ currentRoute, navigateTo, isMapsLoaded, g
     InviteFriendsScreen: InviteFriendsScreen,
     VerificationsScreen: VerificationsScreen,
     ProfileEditScreen: ProfileEditScreen,
-    DriverHomeScreen: DriverHomeScreen
+    DriverHomeScreen: DriverHomeScreen,
+    AddFundsScreen: AddFundsScreen
   };
 
   const ComponentToRender = routeComponents[currentRoute];
@@ -116,7 +118,7 @@ export default function AppNavigator({ currentRoute, navigateTo, isMapsLoaded, g
   const mainAppTabbedRoutes = [
     'MainApp', 'ChooseLocation', 'FareEstimation', 'BookingConfirmation', 'RideDetails', 'MyRides',
     'RateDriver', 'Profile', 'Wallet', 'Settings', 'NotificationsScreen', 'PaymentMethodScreen',
-    'TipsScreen', 'InviteFriendsScreen', 'VerificationsScreen', "ProfileEditScreen", "DriverHomeScreen"
+    'TipsScreen', 'InviteFriendsScreen', 'VerificationsScreen', "ProfileEditScreen", "DriverHomeScreen", "AddFundsScreen",
   ];
 
   if (mainAppTabbedRoutes.includes(currentRoute)) {

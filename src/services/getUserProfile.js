@@ -36,13 +36,9 @@ export const getUserProfile = async () => {
 
     // Attempt to parse the JSON response.
     const result = await response.json();
-    console.log("Fetched user:", result.profile);
-    console.log("getUserProfile: Fetched user profile data from getUserProfile:", result);
-
     // Check for success or specific known errors from the backend.
     if (response.ok) {
       // Successful response, ensure user data exists.
-      console.log(result)
       if (!result.profile) {
         console.error("getUserProfile: Successful response but missing 'profile' data.");
         return null;

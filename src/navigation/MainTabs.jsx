@@ -20,6 +20,7 @@ import { RateDriverScreen } from '@/screens/main/RateDriverScreen';
 import { VerificationsScreen } from '@/screens/main/VerificationsScreen';
 import { ProfileEditScreen } from '@/screens/main/ProfileEditScreen'
 import { DriverHomeScreen } from '@/screens/main/Rider/DriverHomeScreen';
+import AddFundsScreen from '@/screens/main/AddFundsScreen';
 
 
 export function MainTabs({
@@ -51,7 +52,8 @@ export function MainTabs({
     InviteFriendsScreen: InviteFriendsScreen,
     VerificationsScreen: VerificationsScreen,
     ProfileEditScreen: ProfileEditScreen,
-    DriverHomeScreen: DriverHomeScreen
+    DriverHomeScreen: DriverHomeScreen,
+    AddFundsScreen: AddFundsScreen
   };
 
   const ComponentToRender = mainTabbedRouteComponents[currentRoute];

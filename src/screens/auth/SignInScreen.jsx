@@ -292,21 +292,6 @@ export function SignInScreen({ navigateTo }) {
               >
                 <FaGoogle className="mr-2" /> Google
               </Button>
-
-              <p className="text-center text-gray-600 text-sm">
-                Don&apos;t have an account?{" "}
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigateTo
-                      ? navigateTo("SignUp")
-                      : router.push("/auth?screen=SignUp")
-                  }
-                  className="text-green-600 hover:underline font-semibold"
-                >
-                  Sign Up
-                </button>
-              </p>
             </form>
           )}
 

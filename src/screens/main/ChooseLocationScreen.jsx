@@ -7,6 +7,7 @@ import { InputField } from "../../components/common/InputField";
 import { SuggestionChips } from "../../components/SuggestionChips";
 import { toast, Toaster } from "react-hot-toast";
 import { CurrentLocationButton } from "@/components/map/CurrentLocationButton";
+import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 
 // -----------------
 // Debounce hook
@@ -57,6 +58,22 @@ function getPOIIcon(tags = {}) {
   return poiIcons[category] || poiIcons.default;
 }
 
+// -----------------
+// Reverse Geocoding
+// -----------------
+const fetchReverseGeocode = async (lat, lon) => {
+  try {
+    const url = `https://us1.locationiq.com/v1/reverse.php?key=${process.env.NEXT_PUBLIC_LOCATIONIQ_KEY}&lat=${lat}&lon=${lon}&format=json`;
+    const res = await fetch(url);
+    const data = await res.json();
+    return data.display_name;
+  } catch (err) {
+    console.error("Reverse geocode error:", err);
+    toast.error("Failed to get location address. Try again.");
+    return null;
+  }
+};
+
 export function ChooseLocationScreen({ navigateTo, onBack, onConfirm, routeParams, user }) {
   const [pickupText, setPickupText] = useState(routeParams?.initialPickupText || "");
   const [dropoffText, setDropoffText] = useState(routeParams?.initialDropoffText || "");
@@ -65,10 +82,57 @@ export function ChooseLocationScreen({ navigateTo, onBack, onConfirm, routeParam
   const [suggestions, setSuggestions] = useState([]);
   const [currentSearchType, setCurrentSearchType] = useState(null);
   const [stateFilter, setStateFilter] = useState("");
+  const [isLocating, setIsLocating] = useState(false);
   const cacheRef = useRef({});
 
   const debouncedPickup = useDebounce(pickupText);
   const debouncedDropoff = useDebounce(dropoffText);
+
+  // -----------------
+  // Handler for setting location
+  // -----------------
+  const handleLocationDetect = (location) => {
+    setPickupLocation(location);
+    setPickupText(location.address);
+    setStateFilter(location.state);
+    toast.success("Pickup location set to current GPS!");
+  };
+
+  // -----------------
+  // Auto-detect current location on load
+  // -----------------
+  useEffect(() => {
+    if (pickupText || routeParams?.initialPickup) return; // Only run if pickup field is empty or pre-populated
+
+    setIsLocating(true);
+    if (!("geolocation" in navigator)) {
+      toast.error("Geolocation is not supported by your browser.");
+      setIsLocating(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        const address = await fetchReverseGeocode(latitude, longitude);
+
+        if (address) {
+          handleLocationDetect({
+            lat: latitude,
+            lng: longitude,
+            address: address,
+          });
+        }
+        setIsLocating(false);
+      },
+      (err) => {
+        console.error("Geolocation error:", err);
+        toast.error("Could not automatically get your location.");
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  }, []);
 
   // -----------------
   // Fetch autocomplete suggestions
@@ -200,7 +264,7 @@ export function ChooseLocationScreen({ navigateTo, onBack, onConfirm, routeParam
 
     const rideRequestPayload = {
       customer: user?.id,
-      rideRequestType: "Car",
+      rideRequestType: "Bike",
       pickup: {
         address: pickupLocation.address,
         location: {
@@ -237,6 +301,7 @@ export function ChooseLocationScreen({ navigateTo, onBack, onConfirm, routeParam
 
       <div className="p-4 z-10 bg-white shadow-md space-y-4">
         <div className="flex flex-col">
+          {isLocating && <LoadingSpinner message="Finding your location..." />}
           <InputField
             id="pickup"
             label="Pickup"
@@ -245,14 +310,10 @@ export function ChooseLocationScreen({ navigateTo, onBack, onConfirm, routeParam
             onChange={(e) => { setPickupText(e.target.value); setCurrentSearchType("pickup"); }}
             onFocus={() => setCurrentSearchType("pickup")}
             icon={<FaLocationArrow className="text-green-500" />}
+            disabled={isLocating}
           />
           <CurrentLocationButton
-            onLocationDetect={(location) => {
-              setPickupLocation(location);
-              setPickupText(location.address);
-              setStateFilter(location.state);
-              toast.success("Pickup location set to current GPS!");
-            }}
+            onLocationDetect={handleLocationDetect}
           />
         </div>
 
@@ -287,7 +348,7 @@ export function ChooseLocationScreen({ navigateTo, onBack, onConfirm, routeParam
           size="lg"
           className="flex-1"
           onClick={handleConfirmLocations}
-          disabled={!pickupLocation || !dropoffLocation}
+          disabled={!pickupLocation || !dropoffLocation || isLocating}
         >
           Confirm Locations
         </Button>

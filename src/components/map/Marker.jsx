@@ -1,23 +1,22 @@
-"use client";
-import React, { useRef, useEffect, useState, forwardRef } from "react";
-import dynamic from "next/dynamic";
+'use client';
+import React, { useRef, useEffect, useState, forwardRef } from 'react';
+import dynamic from 'next/dynamic';
 
-// ✅ forwardRef support for Marker
 const Marker = dynamic(
   () =>
-    import("react-leaflet").then((mod) =>
+    import('react-leaflet').then((mod) =>
       forwardRef((props, ref) => <mod.Marker ref={ref} {...props} />)
     ),
   { ssr: false }
 );
 
 const Polyline = dynamic(
-  () => import("react-leaflet").then((mod) => mod.Polyline),
+  () => import('react-leaflet').then((mod) => mod.Polyline),
   { ssr: false }
 );
 
 // -------------------
-// Rotation helpers
+// Bearing helpers
 // -------------------
 const getBearing = ([lat1, lon1], [lat2, lon2]) => {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -92,17 +91,19 @@ const createLabeledIcon = (
   return L.divIcon({
     html: `
       <div style="position:relative; display:flex; flex-direction:column; align-items:center; text-align:center;">
-        <!-- Label -->
-        <div style="background:${color}; color:white; padding:4px 8px;
+        ${
+          label
+            ? `<div style="background:${color}; color:white; padding:4px 8px;
           border-radius:8px; font-size:12px; font-weight:500;
           box-shadow:0 2px 6px rgba(0,0,0,0.2); max-width:160px;
           white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px;">
           <strong>${label}</strong>
           <br/>
           ${shortAddress || ""}
-        </div>
+        </div>`
+            : ""
+        }
 
-        <!-- Icon -->
         <div style="position:relative; display:inline-flex; align-items:center; justify-content:center;">
           ${
             pulse
@@ -112,8 +113,8 @@ const createLabeledIcon = (
                   opacity:0.4; animation:pulse 2s infinite;"></div>`
               : ""
           }
-          <i class="fa-solid ${faClass}" 
-             style="font-size:28px; color:${color}; transform:rotate(${rotation}deg);"></i>
+          <i class="fa-solid ${faClass}"
+              style="font-size:28px; color:${color}; transform:rotate(${rotation}deg);"></i>
         </div>
       </div>
       <style>
@@ -124,7 +125,7 @@ const createLabeledIcon = (
         }
       </style>
     `,
-    className: "",
+    className: '',
     iconAnchor: [15, 45],
   });
 };
@@ -138,9 +139,10 @@ export function Markers({
   dropoffs = [],
   dropoffAddresses = [],
   driverPos,
-  vehicleType = "car",
+  vehicleType = 'car',
   directions,
   isOnline = true,
+  userLocation,
 }) {
   const prevDriverPos = useRef(null);
   const prevRotationRef = useRef(0);
@@ -183,38 +185,52 @@ export function Markers({
   }, [driverPos]);
 
   // Build icons
-  let pickupIcon, dropoffIcons = [], driverIcon;
-  if (typeof window !== "undefined") {
+  let pickupIcon,
+    dropoffIcons = [],
+    driverIcon,
+    userIcon;
+  if (typeof window !== 'undefined') {
     if (pickup)
       pickupIcon = createLabeledIcon(
-        "fa-location-dot",
-        "Pickup",
-        pickupAddress || "",
-        "green",
+        'fa-location-dot',
+        'Pickup',
+        pickupAddress || '',
+        'green',
         true,
         0
       );
 
     dropoffIcons = dropoffs.map((_, i) =>
       createLabeledIcon(
-        "fa-flag-checkered",
-        "Dropoff",
-        dropoffAddresses[i] || "",
-        "red",
+        'fa-flag-checkered',
+        'Dropoff',
+        dropoffAddresses[i] || '',
+        'red',
         true,
         0
       )
     );
 
     if (driverPos) {
-      const driverColor = isOnline ? "green" : "gray";
+      const driverColor = isOnline ? 'green' : 'gray';
       driverIcon = createLabeledIcon(
-        vehicleType === "bike" ? "fa-motorcycle" : "fa-car",
-        vehicleType === "bike" ? "Rider (Bike)" : "Driver (Car)",
-        "",
+        vehicleType === 'bike' ? 'fa-motorcycle' : 'fa-car',
+        vehicleType === 'bike' ? 'Rider (Bike)' : 'Driver (Car)',
+        '',
         driverColor,
         false,
         driverRotation
+      );
+    }
+
+    if (userLocation) {
+      userIcon = createLabeledIcon(
+        'fa-circle-user',
+        '', // no label (just pulse icon)
+        'You',
+        '#2563eb',
+        true, // pulsing enabled
+        0
       );
     }
   }
@@ -231,10 +247,13 @@ export function Markers({
       {driverPos && driverIcon && (
         <Marker ref={driverMarkerRef} position={driverPos} icon={driverIcon} />
       )}
+      {userLocation && userIcon && (
+        <Marker position={userLocation} icon={userIcon} />
+      )}
       {directions?.length > 0 && (
         <Polyline
           positions={directions}
-          pathOptions={{ color: "#4285F4", weight: 5, opacity: 0.9 }}
+          pathOptions={{ color: '#4285F4', weight: 5, opacity: 0.9 }}
         />
       )}
     </>

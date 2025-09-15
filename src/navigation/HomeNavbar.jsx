@@ -54,14 +54,24 @@ export default function Navbar() {
           <Link
             href="/support"
             className="font-bold text-green-950 hover:bg-gray-100 px-3 py-2 rounded-md transition"
+            onClick={handleLinkClick}
           >
             Support
           </Link>
+          <div className="relative inline-block text-left">
+            <Link
+              href="/auth"
+              className="inline-flex justify-center px-4 py-2 text-sm font-medium bg-green-950 text-white rounded-md hover:bg-green-800"
+              onClick={handleLinkClick}
+            >
+            Login
+           </Link>
+          </div>
 
           <div className="relative inline-block text-left">
             <button
               onClick={() => setOpen(!open)}
-              className="inline-flex justify-center px-4 py-2 text-sm font-medium bg-green-950 text-white rounded-md hover:bg-green-800"
+              className="inline-flex cursor-pointer justify-center px-4 py-2 text-sm font-medium bg-green-950 text-white rounded-md hover:bg-green-800"
             >
               Register
             </button>
@@ -70,7 +80,7 @@ export default function Navbar() {
               <div className="absolute right-0 mt-2 w-80 ring-1 ring-gray-200 ring-opacity-10 pl-4 pr-1 rounded-lg shadow-xl bg-white p-2 z-50"> {/* Adjusted position */}
                 <div className="py-1 text-sm text-green-950">
                   <Link
-                    href="/auth"
+                    href="/auth?screen=SignUp"
                     className="block px-4 py-2 hover:bg-gray-100 font-bold hover:rounded-md transition"
                     onClick={handleLinkClick}
                   >
@@ -120,7 +130,7 @@ export default function Navbar() {
               <div className="w-[90%] mx-auto mt-2 ring-1 ring-gray-200 ring-opacity-10 rounded-lg shadow-xl bg-white p-2 text-left">
                 <div className="py-1 text-sm text-green-950">
                   <Link
-                    href="/auth"
+                    href="/auth?screen=SignUp"
                     className="block px-4 py-2 hover:bg-gray-100 font-bold hover:rounded-md transition"
                     onClick={handleLinkClick}
                   >
@@ -129,7 +139,7 @@ export default function Navbar() {
                     <span className="font-light">Become our top priority</span>
                   </Link>
                   <Link
-                    href="/auth"
+                    href="/auth/rider"
                     className="block px-4 py-2 hover:bg-gray-100 font-bold hover:rounded-md transition"
                     onClick={handleLinkClick}
                   >

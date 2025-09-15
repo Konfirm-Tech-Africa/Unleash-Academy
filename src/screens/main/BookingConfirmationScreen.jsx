@@ -1,71 +1,122 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FaCheckCircle, FaTimes } from "react-icons/fa";
+import { FaCheckCircle, FaTimes, FaSpinner } from "react-icons/fa";
 import { Button } from "../../components/common/Button";
 import { RideConfirmationSummary } from "../../components/ride/RideConfirmationSummary";
 import { toast } from "react-hot-toast";
-import { getSocket } from "@/utils/socket";
+import { connectSocket, getSocket } from "@/utils/socket";
+import rideService from "../../services/rideService";
 
 export function BookingConfirmationScreen({ navigateTo, routeParams }) {
-  const { rideId, rideDetails } = routeParams || {};
+  const { rideRequest, selectedVehicle } = routeParams || {};
   const [cancelling, setCancelling] = useState(false);
   const [waiting, setWaiting] = useState(true);
   const [driverAccepted, setDriverAccepted] = useState(false);
+  const [rideDetails, setRideDetails] = useState(null);
+  const [rideId, setRideId] = useState(null);
+  const [requestingRide, setRequestingRide] = useState(false);
 
   useEffect(() => {
-    if (!rideId || !rideDetails) {
+    if (!rideRequest || !selectedVehicle) {
       toast.error("Ride details are missing. Redirecting to home.");
       navigateTo("MainApp");
       return;
     }
 
-    const socket = getSocket();
-    if (!socket?.connected) {
-      toast.error("Not connected to server.");
-      return;
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const socket = connectSocket(token);
+
+    const requestRide = async () => {
+      setRequestingRide(true);
+      try {
+        const ridePayload = {
+          pickupLocation: rideRequest.pickup,
+          dropoffLocation: rideRequest.dropoff,
+          rideRequestType: selectedVehicle.backendType,
+          totalPrice: selectedVehicle.price,
+          profile: 'driving-car',
+          promoCode: null,
+          chosenDriverId: null,
+        };
+        const result = await rideService.requestRide(ridePayload);
+
+        if (result?.success) {
+          setRideId(result.data.requestId);
+          setRideDetails({
+            pickupAddress: selectedVehicle.pickupAddress,
+            dropoffAddress: selectedVehicle.dropoffAddress,
+            vehicleType: selectedVehicle.name,
+            estimatedFare: result.data.totalPrice || selectedVehicle.price,
+            estimatedDistance: selectedVehicle.distance || 0,
+            estimatedDuration: selectedVehicle.eta || 0,
+            status: result.data.status || 'pending',
+            route: result.data.route || null,
+            steps: result.data.steps || [],
+          });
+          toast.success(result.message || 'Ride requested successfully!');
+        } else {
+          toast.error(result?.message || 'Failed to request ride.');
+          navigateTo("MainApp");
+        }
+      } catch (err) {
+        toast.error(err.message || 'Failed to request ride.');
+        navigateTo("MainApp");
+      } finally {
+        setRequestingRide(false);
+      }
+    };
+
+    // Wait for the socket to connect before sending the ride request.
+    const handleConnect = () => {
+      requestRide();
+    };
+
+    if (socket.connected) {
+      handleConnect();
+    } else {
+      socket.on('connect', handleConnect);
     }
 
-    // ✅ Ride accepted
-    socket.on("rideAccepted", (data) => {
+    // Socket listeners
+    const onRideAccepted = (data) => {
       if (data.rideId === rideId) {
         toast.success("🎉 Driver accepted your ride!");
         setWaiting(false);
         setDriverAccepted(true);
       }
-    });
+    };
 
-    // ❌ Ride expired
-    socket.on("rideExpired", (data) => {
+    const onRideExpired = (data) => {
       if (data.rideId === rideId) {
         toast.error("⏳ Ride request expired.");
         setWaiting(false);
         navigateTo("MainApp");
       }
-    });
+    };
 
-    // ⚠️ Errors
-    socket.on("requestError", (err) => {
+    const onRequestError = (err) => {
       toast.error("⚠️ " + (err?.message || "Request error."));
       setWaiting(false);
       navigateTo("MainApp");
-    });
+    };
+
+    socket.on("rideAccepted", onRideAccepted);
+    socket.on("rideExpired", onRideExpired);
+    socket.on("requestError", onRequestError);
 
     return () => {
-      socket.off("rideAccepted");
-      socket.off("rideExpired");
-      socket.off("requestError");
+      socket.off('connect', handleConnect);
+      socket.off("rideAccepted", onRideAccepted);
+      socket.off("rideExpired", onRideExpired);
+      socket.off("requestError", onRequestError);
     };
-  }, [rideId, rideDetails, navigateTo]);
-
-  if (!rideId || !rideDetails) {
-    return null; // Prevent rendering if data is missing
-  }
+  }, [rideRequest, selectedVehicle, navigateTo, rideId]);
 
   const handleCancelRide = () => {
     const socket = getSocket();
-    if (!socket?.connected) {
-      toast.error("No connection to cancel.");
+    if (!socket?.connected || !rideId) {
+      toast.error("No connection or ride to cancel.");
       return;
     }
 
@@ -78,6 +129,16 @@ export function BookingConfirmationScreen({ navigateTo, routeParams }) {
       navigateTo("MainApp");
     }, 800);
   };
+
+  if (requestingRide || !rideDetails) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen bg-white p-6 font-inter text-center">
+        <FaSpinner className="animate-spin text-green-500 text-8xl mb-6" />
+        <h2 className="text-3xl font-bold text-gray-800 mb-4">Requesting Ride...</h2>
+        <p className="text-gray-600 max-w-sm">Please wait while we connect you to a driver.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center justify-center h-screen bg-white p-6 font-inter text-center animate-fade-in">
@@ -126,16 +187,6 @@ export function BookingConfirmationScreen({ navigateTo, routeParams }) {
           {cancelling ? "Cancelling..." : <><FaTimes /> Cancel Ride</>}
         </Button>
       )}
-
-      {/* Back to Home button */}
-      <Button
-        variant="outline"
-        size="md"
-        onClick={() => navigateTo("MainApp")}
-        className="w-full max-w-xs"
-      >
-        Back to Home
-      </Button>
     </div>
   );
 }

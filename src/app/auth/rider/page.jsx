@@ -196,10 +196,10 @@ export default function DriverRegisterPage() {
           />
         </div>
 
-        <div className="relative z-10 flex flex-col md:flex-row mx-auto px-4 md:px-10 py-10 md:py-0 gap-8">
+        <div className="relative z-10 flex flex-col md:flex-row mx-auto px-4 md:px-10 py-0 md:py-0 md:gap-8 gap-6">
           {/* Left hero text */}
-          <div className="flex-1 flex flex-col justify-center text-center md:text-left pr-20">
-            <h1 className="text-4xl md:text-5xl font-bold mb-4">
+          <div className="flex-1 flex flex-col justify-center text-center md:text-left md:pr-20 pr-0">
+            <h1 className="text-4xl md:text-5xl font-bold mb-2">
               Make money with <br /> <span className="text-green-400">Quiqerr</span> in Nigeria
             </h1>
             <p className="text-base md:text-lg">
@@ -209,7 +209,7 @@ export default function DriverRegisterPage() {
         <div>
           {/* Right form */}
           <div className="flex-1 bg-white text-gray-800 rounded-xl shadow-xl p-6 max-w-md mx-auto w-full">
-            <h2 className="text-lg md:text-xl font-semibold mb-4">Register as Rider/Driver</h2>
+            <h2 className="text-lg md:text-xl font-semibold mb-4">Register as Rider</h2>
             {step === 'register' && (
               <form onSubmit={handleRegister} className="space-y-4">
                 <InputField

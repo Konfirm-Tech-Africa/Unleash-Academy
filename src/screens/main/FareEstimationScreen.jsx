@@ -6,17 +6,27 @@ import { toast } from 'react-hot-toast';
 import rideService from '../../services/rideService';
 
 export function FareEstimationScreen({ navigateTo, routeParams }) {
-  const { pickup, dropoff } = routeParams || {};
+  const { rideRequest } = routeParams || {};
+  const { pickup, dropoff } = rideRequest || {};
+
+  // Extract lat and lng from the nested location object, handling potential undefined values
+  const pickupLat = pickup?.location?.coordinates?.[1];
+  const pickupLng = pickup?.location?.coordinates?.[0];
+  const dropoffLat = dropoff?.location?.coordinates?.[1];
+  const dropoffLng = dropoff?.location?.coordinates?.[0];
 
   const [vehicleTypes, setVehicleTypes] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState(null);
   const [loadingEstimates, setLoadingEstimates] = useState(false);
-  const [requestingRide, setRequestingRide] = useState(false);
-
-  const hasLatLng = (loc) => loc && typeof loc.lat === 'number' && typeof loc.lng === 'number';
 
   useEffect(() => {
-    if (!hasLatLng(pickup) || !hasLatLng(dropoff)) {
+    // Check if both pickup and drop-off coordinates are valid numbers
+    if (
+      typeof pickupLat !== 'number' ||
+      typeof pickupLng !== 'number' ||
+      typeof dropoffLat !== 'number' ||
+      typeof dropoffLng !== 'number'
+    ) {
       toast.error('Pickup or drop-off location missing.');
       navigateTo('MainApp');
       return;
@@ -26,8 +36,8 @@ export function FareEstimationScreen({ navigateTo, routeParams }) {
       setLoadingEstimates(true);
       try {
         const estimations = await rideService.getFareEstimations({
-          pickupLocation: { ...pickup, address: pickup.address || pickup.name },
-          dropoffLocation: { ...dropoff, address: dropoff.address || dropoff.name },
+          pickupLocation: { lat: pickupLat, lng: pickupLng, address: pickup.address || pickup.name },
+          dropoffLocation: { lat: dropoffLat, lng: dropoffLng, address: dropoff.address || dropoff.name },
         });
 
         if (!estimations || estimations.length === 0) {
@@ -45,52 +55,22 @@ export function FareEstimationScreen({ navigateTo, routeParams }) {
     };
 
     fetchEstimations();
-  }, [pickup, dropoff, navigateTo]);
+  }, [pickupLat, pickupLng, dropoffLat, dropoffLng, navigateTo]);
 
   const selectedVehicle = vehicleTypes.find((v) => v.id === selectedVehicleId);
 
-  const handleConfirmRide = async () => {
-    if (!selectedVehicle) return toast.error('Please select a vehicle type.');
-
-    setRequestingRide(true);
-    try {
-      const rideDetails = {
-        pickupLocation: pickup,
-        dropoffLocation: dropoff,
-        rideRequestType: selectedVehicle.backendType,
-        totalPrice: selectedVehicle.price,
-        promoCode: null,
-        chosenDriverId: null,
-        profile: 'driving-car',
-      };
-
-      const result = await rideService.requestRide(rideDetails);
-
-      if (result?.success) {
-        toast.success(result.message || 'Ride requested successfully!');
-
-        navigateTo('BookingConfirmation', {
-          rideId: result.data.requestId,
-          rideDetails: {
-            pickupAddress: selectedVehicle.pickupAddress,
-            dropoffAddress: selectedVehicle.dropoffAddress,
-            vehicleType: selectedVehicle.name,
-            estimatedFare: result.data.totalPrice || selectedVehicle.price,
-            estimatedDistance: selectedVehicle.distance || 0,
-            estimatedDuration: selectedVehicle.eta || 0,
-            status: result.data.status || 'pending',
-            route: result.data.route || null,
-            steps: result.data.steps || [],
-          },
-        });
-      } else {
-        toast.error(result?.message || 'Failed to request ride.');
-      }
-    } catch (err) {
-      toast.error(err.message || 'Failed to request ride.');
-    } finally {
-      setRequestingRide(false);
+  const handleConfirmRide = () => {
+    if (!selectedVehicle) {
+      toast.error('Please select a vehicle type.');
+      return;
     }
+
+    // Now navigate to BookingConfirmation screen and pass the necessary data
+    // The ride request will be sent from the next screen after the socket is connected.
+    navigateTo('BookingConfirmation', {
+      rideRequest,
+      selectedVehicle,
+    });
   };
 
   if (loadingEstimates) {
@@ -149,11 +129,10 @@ export function FareEstimationScreen({ navigateTo, routeParams }) {
           variant="primary"
           size="lg"
           onClick={handleConfirmRide}
-          loading={requestingRide}
-          disabled={!selectedVehicleId || requestingRide}
+          disabled={!selectedVehicleId}
           className="w-full"
         >
-          {requestingRide ? 'Requesting Ride...' : 'Confirm Ride'}
+          Confirm Ride
         </Button>
       </div>
     </div>
