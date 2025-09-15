@@ -1,11 +1,9 @@
-'use client';
+import { Suspense } from "react";
+import PaymentVerificationContent from "./PaymentVerificationContent";
 
-import { Suspense } from 'react';
-import PaymentVerificationContent from './PaymentVerificationContent';
-
-export default function PaymentVerificationPage() {
+export default function VerifyPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<div className="p-6">Loading verification...</div>}>
       <PaymentVerificationContent />
     </Suspense>
   );
