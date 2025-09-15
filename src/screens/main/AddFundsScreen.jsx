@@ -124,7 +124,7 @@ export default function AddFundsScreen() {
               <div className="bg-gray-50 p-3 rounded-md text-sm">
                 <p><strong>Bank:</strong> GTBank</p>
                 <p><strong>Account Name:</strong> Quiqerr Wallet</p>
-                <p><strong>Account Number:</strong> Coming Soon</p>
+                <p><strong>Account Number:</strong> Coming Soon </p>
               </div>
               <p className="mt-3 text-xs text-gray-500">
                 After transfer, click confirm so we can verify and credit your wallet.
