@@ -91,6 +91,8 @@ export default function HomePage() {
           </div>
         </div>
 
+        
+
         {/* Socials Column */}
         <div className="flex flex-col items-center md:items-start">
           <h4 className="text-[10px] uppercase tracking-[0.5em] mb-6 text-gray-200 font-bold">Follow us</h4>
